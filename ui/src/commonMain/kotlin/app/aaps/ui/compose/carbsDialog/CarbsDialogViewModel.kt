@@ -1,7 +1,10 @@
 package app.aaps.ui.compose.carbsDialog
 
 import androidx.compose.runtime.Stable
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewModelScope
 import app.aaps.core.data.configuration.Constants
 import app.aaps.core.data.model.TT
@@ -34,10 +37,13 @@ import app.aaps.core.keys.IntKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.ui.clientcontrol.failText
 import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Assisted
+import dev.zacsweers.metro.AssistedFactory
+import dev.zacsweers.metro.AssistedInject
 import dev.zacsweers.metro.ContributesIntoMap
-import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
-import dev.zacsweers.metrox.viewmodel.ViewModelKey
+import dev.zacsweers.metrox.viewmodel.ViewModelAssistedFactory
+import dev.zacsweers.metrox.viewmodel.ViewModelAssistedFactoryKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -51,13 +57,14 @@ import kotlinx.coroutines.launch
 import kotlin.concurrent.Volatile
 import kotlin.math.max
 
-// Registers itself: @ViewModelKey infers the key from the class. No graph entry, and deliberately
-// unscoped so each screen gets its own.
-@ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
-@ViewModelKey
+// Registers itself through its assisted Factory below. No graph entry, and deliberately unscoped so
+// each screen gets its own.
 @Stable
-@Inject
+@AssistedInject
 class CarbsDialogViewModel(
+    // Navigation arguments: carbs, duration (hours) and notes prefilled by an external caller
+    // (WizardLaunchActivity). All absent when the dialog is opened from AAPS itself.
+    @Assisted private val savedStateHandle: SavedStateHandle,
     private val constraintChecker: ConstraintsChecker,
     private val profileUtil: ProfileUtil,
     private val iobCobCalculator: IobCobCalculator,
@@ -111,18 +118,23 @@ class CarbsDialogViewModel(
         // Auto-detect hypo condition
         val autoHypo = canSetTempTarget && detectAutoHypo(now)
 
+        // Clamped like the user's own input: never above the max carbs constraint or the duration hard limit.
+        val initialCarbs = savedStateHandle.get<String>("carbs")?.toIntOrNull()?.coerceIn(0, maxCarbs) ?: 0
+        val initialDuration = savedStateHandle.get<String>("duration")?.toIntOrNull()?.coerceIn(0, HardLimits.MAX_CARBS_DURATION_HOURS.toInt()) ?: 0
+        val initialNotes = savedStateHandle.get<String>("notes") ?: ""
+
         _uiState.update {
             CarbsDialogUiState(
-                carbs = 0,
+                carbs = initialCarbs,
                 timeOffsetMinutes = 0,
-                durationHours = 0,
+                durationHours = initialDuration,
                 hypoTtChecked = autoHypo,
                 canSetTempTarget = canSetTempTarget,
                 eatingSoonTtChecked = false,
                 activityTtChecked = false,
                 alarmChecked = false,
                 bolusReminderChecked = false,
-                notes = "",
+                notes = initialNotes,
                 eventTime = now,
                 eventTimeOriginal = now,
                 maxCarbs = maxCarbs,
@@ -396,5 +408,16 @@ class CarbsDialogViewModel(
                     )
                 )
         }
+    }
+
+    /** [SavedStateHandle] comes from the navigation entry, everything else from the graph - as in WizardDialogViewModel. */
+    @ContributesIntoMap(AppScope::class, binding = binding<ViewModelAssistedFactory>())
+    @ViewModelAssistedFactoryKey(CarbsDialogViewModel::class)
+    @AssistedFactory
+    fun interface Factory : ViewModelAssistedFactory {
+
+        override fun create(extras: CreationExtras): CarbsDialogViewModel = create(extras.createSavedStateHandle())
+
+        fun create(@Assisted savedStateHandle: SavedStateHandle): CarbsDialogViewModel
     }
 }

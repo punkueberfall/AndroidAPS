@@ -74,7 +74,19 @@ sealed class AppRoute(val route: String) {
     }
 
     data object CalibrationDialog : AppRoute("calibration_dialog")
-    data object CarbsDialog : AppRoute("carbs_dialog")
+    /** The arguments prefill the dialog for an external caller (WizardLaunchActivity); [notes] must be URI-encoded. */
+    data object CarbsDialog : AppRoute("carbs_dialog?carbs={carbs}&duration={duration}&notes={notes}") {
+
+        fun createRoute(carbs: Int? = null, durationHours: Int? = null, notes: String? = null): String {
+            val params = buildList {
+                carbs?.let { add("carbs=$it") }
+                durationHours?.let { add("duration=$it") }
+                notes?.let { add("notes=$it") }
+            }
+            return if (params.isEmpty()) "carbs_dialog"
+            else "carbs_dialog?${params.joinToString("&")}"
+        }
+    }
     data object InsulinDialog : AppRoute("insulin_dialog")
     data object TreatmentDialog : AppRoute("treatment_dialog")
     data object TempBasalDialog : AppRoute("temp_basal_dialog")
