@@ -317,7 +317,16 @@ fun NavGraphBuilder.appNavGraph(
         )
     }
 
-    composable(route = AppRoute.CarbsDialog.route) {
+    composable(
+        route = AppRoute.CarbsDialog.route,
+        arguments = listOf("carbs", "duration", "notes").map { name ->
+            navArgument(name) {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            }
+        }
+    ) {
         CarbsDialogScreen(
             carbsButtonsDef = builtInSearchables.carbsButtons,
             bgInfoState = graphViewModel.bgInfoState,

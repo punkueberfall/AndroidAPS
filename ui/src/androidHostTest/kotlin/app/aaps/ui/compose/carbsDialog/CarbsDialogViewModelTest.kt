@@ -1,5 +1,6 @@
 package app.aaps.ui.compose.carbsDialog
 
+import androidx.lifecycle.SavedStateHandle
 import app.aaps.core.data.configuration.Constants
 import app.aaps.core.data.iob.CobInfo
 import app.aaps.core.data.iob.InMemoryGlucoseValue
@@ -84,7 +85,8 @@ internal class CarbsDialogViewModelTest {
         sut = create()
     }
 
-    private fun create() = CarbsDialogViewModel(
+    private fun create(navArgs: SavedStateHandle = SavedStateHandle()) = CarbsDialogViewModel(
+        navArgs,
         constraintChecker, profileUtil, iobCobCalculator, glucoseStatusProvider, automation,
         batchExecutor, persistenceLayer, preferences, config, rh, dateUtil, rxBus,
         CoroutineScope(UnconfinedTestDispatcher()), nsClient
@@ -97,7 +99,7 @@ internal class CarbsDialogViewModelTest {
     private fun openedWhileLow(role: ClientRole, runningTarget: TT? = null): CarbsDialogUiState =
         openWhileLow(role, runningTarget).uiState.value
 
-    private fun openWhileLow(role: ClientRole, runningTarget: TT? = null): CarbsDialogViewModel {
+    private fun openWhileLow(role: ClientRole, runningTarget: TT? = null, navArgs: SavedStateHandle = SavedStateHandle()): CarbsDialogViewModel {
         this.role.value = role
         runBlocking { whenever(persistenceLayer.getTemporaryTargetActiveAt(any())).thenReturn(runningTarget) }
         val maxCarbs = mock<Constraint<Int>> { on { value() } doReturn 50 }
@@ -108,7 +110,7 @@ internal class CarbsDialogViewModelTest {
         runBlocking { whenever(iobCobCalculator.getCobInfo(any())).thenReturn(CobInfo(0L, 0.0, 0.0)) }
         // ttTargetMgdl/ttDurationMinutes parse this preset string; "[]" -> the defaults.
         whenever(preferences.get(StringNonKey.TempTargetPresets)).thenReturn("[]")
-        val opened = create()
+        val opened = create(navArgs)
         main.scheduler.advanceUntilIdle()
         return opened
     }
@@ -129,6 +131,37 @@ internal class CarbsDialogViewModelTest {
         collecting.cancel()
         verify(rxBus).send(EventShowDialog.Ok(title = "Carbs", message = REFUSAL))
         assertThat(shown).isEmpty()
+    }
+
+    // WizardLaunchActivity opens the dialog with an external app's eCarbs: they are only prefilled, the user still confirms.
+    @Test
+    fun `navigation arguments prefill carbs, duration and notes`() {
+        val state = openWhileLow(
+            ClientRole.Admin,
+            navArgs = SavedStateHandle(mapOf("carbs" to "30", "duration" to "5", "notes" to "Pizza & salad"))
+        ).uiState.value
+
+        assertThat(state.carbs).isEqualTo(30)
+        assertThat(state.durationHours).isEqualTo(5)
+        assertThat(state.notes).isEqualTo("Pizza & salad")
+    }
+
+    @Test
+    fun `prefilled values are clamped to max carbs and the duration limit`() {
+        // openWhileLow sets max carbs to 50.
+        val state = openWhileLow(ClientRole.Admin, navArgs = SavedStateHandle(mapOf("carbs" to "150", "duration" to "24"))).uiState.value
+
+        assertThat(state.carbs).isEqualTo(50)
+        assertThat(state.durationHours).isEqualTo(10)
+    }
+
+    @Test
+    fun `without navigation arguments the dialog opens empty`() {
+        val state = openedWhileLow(ClientRole.Admin)
+
+        assertThat(state.carbs).isEqualTo(0)
+        assertThat(state.durationHours).isEqualTo(0)
+        assertThat(state.notes).isEmpty()
     }
 
     @Test

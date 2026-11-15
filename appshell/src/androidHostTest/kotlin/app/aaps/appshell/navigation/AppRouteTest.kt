@@ -22,7 +22,7 @@ class AppRouteTest {
         assertThat(AppRoute.Preferences.route).isEqualTo("preferences")
         assertThat(AppRoute.RunningMode.route).isEqualTo("running_mode")
         assertThat(AppRoute.CalibrationDialog.route).isEqualTo("calibration_dialog")
-        assertThat(AppRoute.CarbsDialog.route).isEqualTo("carbs_dialog")
+        assertThat(AppRoute.CarbsDialog.createRoute()).isEqualTo("carbs_dialog")
         assertThat(AppRoute.InsulinDialog.route).isEqualTo("insulin_dialog")
         assertThat(AppRoute.TreatmentDialog.route).isEqualTo("treatment_dialog")
         assertThat(AppRoute.TempBasalDialog.route).isEqualTo("temp_basal_dialog")
@@ -140,6 +140,12 @@ class AppRouteTest {
     }
 
     @Test
+    fun carbsDialog_allArgs_joinedWithAmpersand() {
+        assertThat(AppRoute.CarbsDialog.createRoute(carbs = 30, durationHours = 5, notes = "pizza"))
+            .isEqualTo("carbs_dialog?carbs=30&duration=5&notes=pizza")
+    }
+
+    @Test
     fun pluginContent_embedsIndex() {
         assertThat(AppRoute.PluginContent.createRoute(7)).isEqualTo("plugin_content/7")
     }
@@ -185,6 +191,7 @@ class AppRouteTest {
         assertThat(prefixOf(AppRoute.CareDialog.createRoute(0))).isEqualTo(prefixOf(AppRoute.CareDialog.route))
         assertThat(prefixOf(AppRoute.PluginContent.createRoute(0))).isEqualTo(prefixOf(AppRoute.PluginContent.route))
         assertThat(prefixOf(AppRoute.WizardDialog.createRoute())).isEqualTo(prefixOf(AppRoute.WizardDialog.route))
+        assertThat(prefixOf(AppRoute.CarbsDialog.createRoute(carbs = 30, durationHours = 4))).isEqualTo(prefixOf(AppRoute.CarbsDialog.route))
         assertThat(prefixOf(AppRoute.SceneWizard.createRoute())).isEqualTo(prefixOf(AppRoute.SceneWizard.route))
         assertThat(prefixOf(AppRoute.SceneList.createRoute())).isEqualTo(prefixOf(AppRoute.SceneList.route))
         assertThat(prefixOf(AppRoute.PreferenceScreen.createRoute("k"))).isEqualTo(prefixOf(AppRoute.PreferenceScreen.route))

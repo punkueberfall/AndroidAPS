@@ -79,6 +79,23 @@
             </intent-filter>
         </activity>
 
+        <!-- External entry point for opening the Bolus Wizard with prefilled carbs,
+             or the Carbs dialog with prefilled extended carbs.
+             Caller package is verified against an in-app whitelist.
+             No insulin is ever delivered without the standard confirmation dialog. -->
+        <activity
+            android:name="app.aaps.activities.WizardLaunchActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="info.nightscout.androidaps.action.OPEN_BOLUS_WIZARD" />
+                <action android:name="info.nightscout.androidaps.action.OPEN_CARBS_DIALOG" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
         <!-- Shown instead of the app when its settings cannot be opened. -->
         <activity
             android:name="app.aaps.settingsstore.SettingsUnreadableActivity"

@@ -37,6 +37,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavController
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
+import app.aaps.activities.ExternalCarbsRequest
 import app.aaps.appshell.AapsAppRoot
 import app.aaps.appshell.navigation.AppRoute
 import app.aaps.appshell.navigation.ElementNavigator
@@ -231,6 +232,7 @@ class ComposeMainActivity : MetroAppCompatActivity() {
     }
     private var navController: NavHostController? = null
     private val _autoShowNotifications = mutableStateOf(false)
+    private val externalCarbsRequestSignal = mutableStateOf(0)
     private val disposable = CompositeDisposable()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -584,6 +586,30 @@ class ComposeMainActivity : MetroAppCompatActivity() {
                 },
             )
         }
+
+        // After the NavHost, so its graph is set when the effect runs. Runs when the app content first
+        // appears (AAPS was started by the request) and on every later signal from onResume.
+        val externalSignal = externalCarbsRequestSignal.value
+        LaunchedEffect(externalSignal) { openExternalCarbsRequest(navController) }
+    }
+
+    /**
+     * Opens the Bolus Wizard or the Carbs dialog prefilled with what WizardLaunchActivity validated,
+     * behind the same BOLUS protection as AAPS's own buttons. Taking the request consumes it, so a
+     * later return to AAPS doesn't reopen it. The user still confirms everything in the dialog.
+     */
+    private fun openExternalCarbsRequest(navController: NavController) {
+        val request = ExternalCarbsRequest.take() ?: return
+        // Route arguments are a URI query: a note like "Pasta & sauce" would otherwise break it.
+        val (element, route) = when (request) {
+            is ExternalCarbsRequest.BolusWizard ->
+                ElementType.BOLUS_WIZARD to AppRoute.WizardDialog.createRoute(carbs = request.carbs, notes = Uri.encode(request.notes))
+
+            is ExternalCarbsRequest.CarbsDialog ->
+                ElementType.CARBS to AppRoute.CarbsDialog.createRoute(carbs = request.carbs, durationHours = request.durationHours, notes = Uri.encode(request.notes))
+        }
+        aapsLogger.debug(LTag.CORE, "Opening ${element.name} for an external carbs request")
+        navigator(navController).guarded(element.protection) { navController.navigate(route) }
     }
 
 
@@ -617,6 +643,9 @@ class ComposeMainActivity : MetroAppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        // An external carbs request (WizardLaunchActivity) brought AAPS to the front. Before the
+        // init check: while AAPS is still starting, the app content picks it up once it appears.
+        if (ExternalCarbsRequest.isPending()) externalCarbsRequestSignal.value++
         if (!config.appInitialized) return
         refreshOnResume()
     }
