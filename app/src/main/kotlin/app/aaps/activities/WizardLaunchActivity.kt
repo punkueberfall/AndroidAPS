@@ -46,7 +46,8 @@ class WizardLaunchActivity : Activity() {
 
         // Add one package per line for each external app you trust to prefill carbs.
         private val ALLOWED_CALLERS = setOf(
-            "com.diabite.app"
+            "com.diabite.app",
+            "at.macrotracker.macrotracker",
             // e.g. also add "de.be10.carbcam" here if you use CarbCam too.
         )
     }
