@@ -46,6 +46,11 @@ on:
           #     on JCenter. JCenter shut down in 2022 and these
           #     dependencies can no longer be resolved, causing
           #     the build to fail.
+      buildThisBranch:
+        description: 'Build the branch selected above ("Use workflow from"), e.g. diabite-4.0.1 with the whitelist patch, instead of the plain upstream tag. The version above then only picks the JDK.'
+        required: true
+        default: true
+        type: boolean
       buildVariant:
         description: 'Select Build Variant'
         required: true
@@ -209,6 +214,7 @@ jobs:
           fetch-depth: 0
 
       - name: Fetch selected tag from upstream
+        if: ${{ github.event.inputs.buildThisBranch != 'true' }}
         run: |
           git remote add upstream https://github.com/nightscout/AndroidAPS.git || true
           git fetch upstream refs/tags/${{ github.event.inputs.tagName }}:refs/tags/${{ github.event.inputs.tagName }}
@@ -230,6 +236,7 @@ jobs:
           echo "ℹ️ Tag $TAG → JDK $JAVA_VERSION (from jdk-map.json)"
 
       - name: Switch to selected tag
+        if: ${{ github.event.inputs.buildThisBranch != 'true' }}
         run: |
           git checkout refs/tags/${{ github.event.inputs.tagName }}
           echo "✅ Checked out tag ${{ github.event.inputs.tagName }}"
@@ -246,6 +253,9 @@ jobs:
           if [[ "$VARIANT_FLAVOR" != "full" ]]; then VERSION_SUFFIX="$VARIANT_FLAVOR"; fi
           if [[ "$VARIANT_TYPE" == "debug" ]]; then VERSION_SUFFIX="$VERSION_SUFFIX-debug"; fi
           if [[ -n "$VERSION_SUFFIX" && "$VERSION_SUFFIX" != -* ]]; then VERSION_SUFFIX="-$VERSION_SUFFIX"; fi
+          # A branch build (e.g. with the whitelist patch) gets the branch name,
+          # so its APK can't be mistaken for a plain upstream one.
+          if [[ "${{ github.event.inputs.buildThisBranch }}" == "true" ]]; then VERSION_SUFFIX="$VERSION_SUFFIX-${GITHUB_REF_NAME//\//-}"; fi
           echo "VERSION_SUFFIX=$VERSION_SUFFIX" >> $GITHUB_ENV
 
       - name: Extract VERSION
